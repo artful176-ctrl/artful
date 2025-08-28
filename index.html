@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>يومية الخزينة</title>
+  <!-- تحميل jsPDF والمكتبة بتاع الجدول -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+  <style>
+    :root{
+      --bg:#f6f7fb;
+      --card:#ffffff;
+      --ink:#101828;
+      --muted:#6b7280;
+      --brand:#2563eb;
+      --brand-ink:#fff;
+      --danger:#dc2626;
+      --success:#16a34a;
+      --warning:#d97706;
+      --ring:rgba(37,99,235,.35);
+      --shadow: 0 10px 25px rgba(16,24,40,.08);
+      --radius:18px;
+    }
+    *{box-sizing:border-box}
+    body{
+      font-family:"Cairo", system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background:var(--bg);
+      color:var(--ink);
+      margin:0; padding:24px;
+    }
+    header{
+      display:flex; align-items:center; justify-content:space-between;
+      gap:16px; flex-wrap:wrap; margin-bottom:16px;
+    }
+    .title{
+      display:flex; align-items:center; gap:12px;
+    }
+    .logo{
+      width:44px; height:44px; border-radius:14px; background:linear-gradient(135deg, var(--brand), #22c55e);
+      box-shadow: var(--shadow);
+    }
+    h1{margin:0; font-size:1.6rem}
+
+    .toolbar{
+      background:var(--card); padding:12px; border-radius:var(--radius);
+      box-shadow: var(--shadow);
+      display:flex; flex-wrap:wrap; gap:10px; align-items:center;
+    }
+    .toolbar .group{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+    label{font-size:.9rem; color:var(--muted)}
+    input, select, button, textarea{
+      font-family:inherit; font-size:.95rem;
+    }
+    input[type="date"], input[type="text"], input[type="number"], textarea{
+      background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:9px 12px;
+      outline:none; min-width:140px;
+    }
+    input:focus, textarea:focus{border-color:var(--brand); box-shadow:0 0 0 4px var(--ring)}
+    input[type="number"]{direction:ltr}
+    .money{min-width:120px}
+
+    button{
+      border:0; border-radius:12px; padding:10px 14px; cursor:pointer; box-shadow: var(--shadow);
+      background:var(--brand); color:var(--brand-ink); display:flex; align-items:center; gap:8px;
+    }
+    button.ghost{background:#eef2ff; color:#1d4ed8}
+    button.warning{background:var(--warning); color:#fff}
+    button.danger{background:var(--danger); color:#fff}
+    button.outline{background:#fff; color:var(--ink); border:1px solid #e5e7eb;}
+    button:disabled{opacity:.6; cursor:not-allowed}
+
+    .card{background:var(--card); border-radius:var(--radius); box-shadow: var(--shadow); padding:12px}
+
+    table{width:100%; border-collapse:separate; border-spacing:0 10px}
+    thead th{font-weight:700; font-size:.92rem; color:#111827}
+    tbody tr{background:#fff}
+    tbody td, thead th{padding:10px 10px}
+    tbody tr{box-shadow:0 1px 0 #f1f5f9, 0 8px 20px rgba(16,24,40,.04); border-radius:12px}
+    tbody tr td:first-child{border-radius:12px 0 0 12px}
+    tbody tr td:last-child{border-radius:0 12px 12px 0}
+    td.num{text-align:left; direction:ltr}
+    td.center{text-align:center}
+    .badge{
+      background:#f1f5f9; color:#334155; padding:3px 8px; border-radius:999px; font-size:.8rem
+    }
+
+    .grid{display:grid; grid-template-columns:repeat(12, 1fr); gap:12px}
+    .col-12{grid-column:span 12}
+    .col-6{grid-column:span 6}
+    .col-4{grid-column:span 4}
+    .col-3{grid-column:span 3}
+    @media (max-width: 900px){ .col-6{grid-column: span 12} .col-4{grid-column: span 12} .col-3{grid-column: span 6} }
+
+    .totals{display:flex; gap:12px; flex-wrap:wrap}
+    .total-card{flex:1 1 180px; background:#fff; border:1px solid #eef2ff; border-radius:16px; padding:12px}
+    .total-card h3{margin:0; font-size:.95rem; color:var(--muted)}
+    .total-card .val{font-weight:800; font-size:1.15rem; margin-top:4px}
+
+    .muted{color:var(--muted)}
+
+    dialog.modal{border:0; border-radius:22px; padding:0; width:min(720px, 96vw); box-shadow: 0 40px 90px rgba(0,0,0,.18)}
+    .modal header{padding:16px 18px; border-bottom:1px solid #eef2ff}
+    .modal .body{padding:16px 18px}
+    .modal footer{padding:16px 18px; display:flex; gap:8px; justify-content:flex-start; border-top:1px solid #eef2ff}
+
+    .note{font-size:.85rem; color:var(--muted)}
+
+    .hidden{display:none !important}
+    .nowrap{white-space:nowrap}
+    .right{ text-align:left; direction:ltr }
+
+    @media print{
+      header, .toolbar, .actions, .no-print, dialog{display:none !important}
+      body{background:#fff; padding:0}
+      .card{box-shadow:none}
+      table{border-spacing:0}
+      tbody tr{box-shadow:none}
+      .total-card{border:1px solid #e5e7eb}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title">
+      <div class="logo" aria-hidden="true"></div>
+      <div>
+        <h1>يومية الخزينة</h1>
+        <div class="muted">إدارة القيود اليومية (مدين/دائن) مع رصيد جاري وتخزين تلقائي</div>
+      </div>
+    </div>
+    <div class="no-print">
+      <button class="outline" id="printBtn">🖨️ طباعة</button>
+    </div>
+  </header>
+
+  <div class="toolbar card no-print">
+    <div class="group">
+      <label for="fromDate">من</label>
+      <input id="fromDate" type="date" />
+      <label for="toDate">إلى</label>
+      <input id="toDate" type="date" />
+      <button class="ghost" id="clearFilter">مسح التصفية</button>
+    </div>
+    <div class="group">
+      <label for="search">بحث</label>
+      <input id="search" type="text" placeholder="كلمة في البيان/المرجع/ملاحظات" />
+    </div>
+    
+    <div class="group">
+      <button id="addEntry">➕ إضافة قيد</button>
+      <button id="exportCsv" class="outline">⬇️ تصدير PDF</button>
+      </div>
+  </div>
+
+  <section class="grid">
+    <div class="col-12 card">
+      <div class="totals">
+        <div class="total-card"><h3>إجمالي المدين</h3><div id="totalDebit" class="val">0</div></div>
+        <div class="total-card"><h3>إجمالي الدائن</h3><div id="totalCredit" class="val">0</div></div>
+        <div class="total-card"><h3>الرصيد الختامي</h3><div id="closing" class="val">0</div></div>
+        <div class="total-card"><h3>عدد المعاملات</h3><div id="count" class="val">0</div></div>
+      </div>
+    </div>
+
+    <div class="col-12 card">
+      <div style="overflow:auto">
+        <table id="journalTable" aria-label="جدول اليومية">
+          <thead>
+            <tr>
+              <th class="center">#</th>
+              <th>التاريخ</th>
+              <th>البيان</th>
+              <th>المرجع</th>
+              <th class="right">مدين (ايراد)</th>
+              <th class="right">دائن (مصروف)</th>
+              <th class="right">الرصيد</th>
+              <th>ملاحظات</th>
+              <th class="center no-print">إجراءات</th>
+            </tr>
+          </thead>
+          <tbody id="journalBody">
+            <!-- صفوف القيود هنا -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Modal -->
+  <dialog id="entryModal" class="modal">
+    <header>
+      <h2 id="modalTitle">إضافة قيد</h2>
+    </header>
+    <div class="body">
+      <form id="entryForm" class="grid" method="dialog">
+        <input type="hidden" id="editIndex" />
+        <div class="col-6">
+          <label>التاريخ</label>
+          <input id="date" type="date" required />
+        </div>
+        <div class="col-6">
+          <label>رقم المرجع/المستند (اختياري)</label>
+          <input id="ref" type="text" placeholder="مثال: إيصال #123" />
+        </div>
+        <div class="col-12">
+          <label>البيان</label>
+          <input id="desc" type="text" required placeholder="مثال: توريد نقدية" />
+        </div>
+        <div class="col-6">
+          <label>مدين (ايراد)</label>
+          <input id="debit" class="money" type="number" step="0.01" inputmode="decimal" placeholder="0.00" />
+        </div>
+        <div class="col-6">
+          <label>دائن (مصروف)</label>
+          <input id="credit" class="money" type="number" step="0.01" inputmode="decimal" placeholder="0.00" />
+        </div>
+        <div class="col-12">
+          <label>ملاحظات (اختياري)</label>
+          <textarea id="note" rows="3" placeholder="تفاصيل إضافية"></textarea>
+        </div>
+        <div class="col-12 note">ملاحظة: يجب إدخال قيمة في أحد الحقلين (مدين أو دائن) فقط.</div>
+      </form>
+    </div>
+    <footer>
+      <button id="saveEntry">حفظ</button>
+      <button class="outline" id="cancelModal">إلغاء</button>
+    </footer>
+  </dialog>
+
+<script src="Amiri-normal.js"></script>
+  <script>
+  // ======= Utilities =======
+  const fmt = new Intl.NumberFormat('ar-EG', { style:'currency', currency:'EGP', maximumFractionDigits:2 });
+  const num = (v)=> isNaN(parseFloat(v))? 0 : parseFloat(v);
+
+  const state = {
+    entries: [], // {id, date, desc, ref, debit, credit, balance, note, createdAt}
+    filters: { from:null, to:null, q:'' }
+  };
+
+  const API_URL = "https://script.google.com/macros/s/AKfycbyH9ajrWtRWYlRUXzRRMmzWm9drrRE5jZal5Cfy2dSt9I4mHnSsNO0Khhx5gQnZGKJOOg/exec";
+
+  // جلب البيانات من Google Sheet
+  async function fetchFromSheet(){
+    const res = await fetch(API_URL);
+    const data = await res.json();
+    state.entries = data.map(r => ({
+      id: Number(r["ID"]),
+     date: (r["التاريخ"] || "").split("T")[0],
+      desc: r["البيان"],
+      ref: r["المرجع"],
+      debit: Number(r["مدين"]||0),
+      credit: Number(r["دائن"]||0),
+      balance: Number(r["الرصيد"]||0),
+      note: r["ملاحظات"],
+      createdAt: r["تاريخ_الإدخال"]
+    }));
+    recalcAndRender();
+  }
+
+  // إضافة قيد جديد
+ async function addToSheet(entry){
+  // أضف محليًا على طول
+  state.entries.push(entry);
+  recalcAndRender();
+
+  // ابعت للشيت في الخلفية
+  fetch(API_URL, {
+    method: "POST",
+    body: JSON.stringify(entry)
+  }).catch(err => console.error("خطأ في الحفظ إلى الشيت:", err));
+}
+
+
+  // حذف قيد (محتاج تعمل دالة delete في Google Apps Script)
+ async function deleteFromSheet(id){
+  // احذف محليًا الأول
+  state.entries = state.entries.filter(e => e.id !== id);
+  recalcAndRender();
+
+  // ابعت طلب الحذف للشيت في الخلفية
+  fetch(API_URL, {
+    method: "POST",
+    body: "delete=" + id
+  }).catch(err => console.error("خطأ في الحذف من الشيت:", err));
+}
+
+
+
+
+  function nextId(){
+    const max = state.entries.reduce((m,e)=> Math.max(m, e.id||0), 0);
+    return max + 1;
+  }
+
+  function sortEntries(arr){
+    return [...arr].sort((a,b)=>{
+      const da = a.date || '';
+      const db = b.date || '';
+      if(da === db){ return (a.id||0) - (b.id||0); }
+      return da.localeCompare(db);
+    });
+  }
+
+  function filteredEntries(){
+    const {from, to, q} = state.filters;
+    return state.entries.filter(e=>{
+      const inFrom = !from || e.date >= from;
+      const inTo = !to || e.date <= to;
+      const text = `${e.desc||''} ${e.ref||''} ${e.note||''}`.toLowerCase();
+      const okQ = !q || text.includes(q.toLowerCase());
+      return inFrom && inTo && okQ;
+    });
+  }
+
+  function recalcAndRender(){
+  const tbody = document.getElementById('journalBody');
+  tbody.innerHTML = '';
+  let bal = 0;
+  let totalDebit = 0, totalCredit = 0;
+
+  // الصفوف بعد الفلترة
+  const rows = sortEntries(filteredEntries());
+
+  // لو في فلترة بالتاريخ → احسب كل القيود قبل التاريخ "من"
+  if (state.filters.from) {
+    const before = sortEntries(state.entries).filter(e => e.date < state.filters.from);
+    before.forEach(e => {
+      bal += (num(e.debit) - num(e.credit));
+    });
+  }
+
+  rows.forEach((e, idx)=>{
+    const d = num(e.debit);
+    const c = num(e.credit);
+    totalDebit += d; 
+    totalCredit += c;
+    bal += d - c;
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="center">${idx+1}</td>
+      <td>${e.date}</td>
+      <td>${escapeHtml(e.desc || '')}</td>
+      <td><span class="badge">${escapeHtml(e.ref || '-')}</span></td>
+      <td class="num">${d? fmt.format(d): ''}</td>
+      <td class="num">${c? fmt.format(c): ''}</td>
+      <td class="num">${fmt.format(bal)}</td>
+      <td>${escapeHtml(e.note || '')}</td>
+      <td class="center actions no-print">
+        <button class="ghost" title="تعديل" onclick="onEdit(${e.id})">✏️</button>
+        <button class="danger" title="حذف" onclick="onDelete(${e.id})">🗑️</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  // تحديث الإحصائيات
+  document.getElementById('totalDebit').textContent = fmt.format(totalDebit);
+  document.getElementById('totalCredit').textContent = fmt.format(totalCredit);
+  document.getElementById('closing').textContent = fmt.format(bal);
+  document.getElementById('count').textContent = rows.length;
+
+  // تحديث الفلاتر في الواجهة
+  document.getElementById('fromDate').value = state.filters.from || '';
+  document.getElementById('toDate').value = state.filters.to || '';
+  document.getElementById('search').value = state.filters.q || '';
+}
+
+  function escapeHtml(s){
+    return (s+"").replace(/[&<>"']/g, m=> ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[m]));
+  }
+
+  // ======= CRUD =======
+  function openModal(editId){
+    const modal = document.getElementById('entryModal');
+    const form = document.getElementById('entryForm');
+    form.reset();
+    document.getElementById('editIndex').value = '';
+    document.getElementById('modalTitle').textContent = editId? 'تعديل قيد' : 'إضافة قيد';
+
+    if(editId){
+      const e = state.entries.find(x=> x.id === editId);
+      if(e){
+        document.getElementById('editIndex').value = String(editId);
+        document.getElementById('date').value = e.date || '';
+        document.getElementById('ref').value = e.ref || '';
+        document.getElementById('desc').value = e.desc || '';
+        document.getElementById('debit').value = e.debit || '';
+        document.getElementById('credit').value = e.credit || '';
+        document.getElementById('note').value = e.note || '';
+      }
+    }else{
+      document.getElementById('date').valueAsDate = new Date();
+    }
+
+    if(typeof modal.showModal === 'function') modal.showModal(); else modal.classList.remove('hidden');
+  }
+
+  function closeModal(){
+    const modal = document.getElementById('entryModal');
+    if(typeof modal.close === 'function') modal.close(); else modal.classList.add('hidden');
+  }
+
+  async function onSaveEntry(){
+    const idStr = document.getElementById('editIndex').value;
+    const date = document.getElementById('date').value;
+    const ref = document.getElementById('ref').value.trim();
+    const desc = document.getElementById('desc').value.trim();
+    const debit = num(document.getElementById('debit').value);
+    const credit = num(document.getElementById('credit').value);
+    const note = document.getElementById('note').value.trim();
+
+    if(!date){ alert('الرجاء إدخال التاريخ'); return; }
+    if(!desc){ alert('الرجاء كتابة البيان'); return; }
+    const countMoney = (debit>0?1:0) + (credit>0?1:0);
+    if(countMoney !== 1){ alert('يجب إدخال قيمة في أحد الحقلين (مدين أو دائن) فقط'); return; }
+
+    if(idStr){
+      const id = parseInt(idStr, 10);
+      const idx = state.entries.findIndex(e=> e.id===id);
+      if(idx>-1){ 
+        state.entries[idx] = { ...state.entries[idx], date, ref, desc, debit:debit||0, credit:credit||0, note };
+      }
+      recalcAndRender();
+      closeModal();
+    }else{
+      await addToSheet({ id: nextId(), date, ref, desc, debit, credit, note });
+      closeModal();
+    }
+  }
+
+  function onEdit(id){ openModal(id); }
+  async function onDelete(id){
+    if(!confirm('تأكيد حذف هذا القيد؟')) return;
+    await deleteFromSheet(id);
+  }
+
+  // ======= Export / Print =======
+  // ======= Export PDF =======
+async function exportPdf(dateFilter) {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+
+  // إضافة الخط العربي
+ doc.setFont("Amiri");
+doc.text("تجربة PDF بخط أميري", 20, 20, { align: "right" });
+
+  // لو المستخدم مدخلش تاريخ → افتراضي تاريخ اليوم
+  const filterDate = dateFilter || new Date().toISOString().slice(0,10);
+  
+  // فلترة القيود حسب التاريخ
+  const filtered = state.entries.filter(e => e.date === filterDate);
+
+  // عنوان التقرير
+  doc.setFontSize(14);
+  doc.text(`تقرير اليومية بتاريخ ${filterDate}`, 14, 15, { align: "right" });
+
+
+  // تجهيز بيانات الجدول
+  let bal = state.opening;
+  const body = filtered.map((e,i)=>{
+    bal += (e.debit||0) - (e.credit||0);
+    return [
+      i+1, e.date, e.desc||"", e.ref||"",
+      (e.debit||0).toFixed(2), (e.credit||0).toFixed(2),
+      bal.toFixed(2), e.note||""
+    ];
+  });
+
+  // رسم الجدول
+  doc.autoTable({
+    head: [["#", "التاريخ", "البيان", "المرجع", "مدين (إيراد)", "دائن (مصروف)", "الرصيد", "ملاحظات"]],
+    body: body,
+    startY: 25,
+    styles: { font: "Amiri", fontSize: 9, halign: "right" }
+  });
+
+  // حفظ الملف
+ doc.save(`journal_${filterDate}.pdf`);
+}
+
+
+  // ======= Init & Events =======
+  document.getElementById('addEntry').addEventListener('click', ()=> openModal());
+  document.getElementById('saveEntry').addEventListener('click', onSaveEntry);
+  document.getElementById('cancelModal').addEventListener('click', closeModal);
+
+  document.getElementById('printBtn').addEventListener('click', ()=> window.print());
+  document.getElementById('exportCsv').addEventListener('click', ()=> exportPdf());
+
+  
+
+  document.getElementById('fromDate').addEventListener('change', (e)=>{ state.filters.from = e.target.value || null; recalcAndRender(); });
+  document.getElementById('toDate').addEventListener('change', (e)=>{ state.filters.to = e.target.value || null; recalcAndRender(); });
+  document.getElementById('clearFilter').addEventListener('click', ()=>{ state.filters = {from:null, to:null, q:''}; recalcAndRender(); });
+  document.getElementById('search').addEventListener('input', (e)=>{ state.filters.q = e.target.value; recalcAndRender(); });
+
+  const debitEl = document.getElementById('debit');
+  const creditEl = document.getElementById('credit');
+  debitEl.addEventListener('input', ()=>{ if(num(debitEl.value)>0) creditEl.value=''; });
+  creditEl.addEventListener('input', ()=>{ if(num(creditEl.value)>0) debitEl.value=''; });
+
+  window.addEventListener('keydown', (e)=>{
+    if(e.ctrlKey && e.key.toLowerCase()==='n'){ e.preventDefault(); openModal(); }
+  });
+
+  // Load from Google Sheet
+  fetchFromSheet();
+</script>
+
+</body>
+</html>
